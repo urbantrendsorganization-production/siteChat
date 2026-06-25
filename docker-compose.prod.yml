@@ -6,7 +6,8 @@
 #   - API / WSS relay : 127.0.0.1:8001
 #   - staff dashboard : 127.0.0.1:3001
 # Postgres and Redis are NOT published to the host — they stay on SiteChat's
-# private compose network. The host-level Caddy fronts 8001/3001 (see Caddyfile).
+# private compose network. The host-level Caddy fronts 8001/3001 (see
+# Caddyfile.example).
 #
 # Images are the GHCR artifacts built+pushed by .github/workflows/ci.yml, same
 # pattern as the urbantrends-frontend/backend images already running here.

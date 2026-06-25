@@ -28,7 +28,13 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DEBUG is off")
 
 # Permissive host matching is dev-only; production must set the host list.
-ALLOWED_HOSTS = ["*"] if DEBUG else env.list("DJANGO_ALLOWED_HOSTS")
+# Loopback is always allowed so the container's own healthcheck (curl against
+# localhost:8000, which sends `Host: localhost`) isn't rejected with a 400
+# before reaching the view. Public traffic still arrives via Caddy with the
+# real host, which must be in DJANGO_ALLOWED_HOSTS.
+ALLOWED_HOSTS = (
+    ["*"] if DEBUG else env.list("DJANGO_ALLOWED_HOSTS") + ["localhost", "127.0.0.1"]
+)
 
 INSTALLED_APPS = [
     "daphne",  # must precede django.contrib.staticfiles for ASGI runserver
