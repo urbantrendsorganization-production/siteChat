@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SiteChat — standalone embed example</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 640px;
+        margin: 40px auto;
+        padding: 0 16px;
+        color: #18181b;
+      }
+      code {
+        background: #f4f4f5;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SiteChat standalone embed</h1>
+    <p>
+      This page loads <code>dist/sitechat.js</code> — the self-contained bundle
+      (its own React + libsodium, no build step). Two ways to use it are shown.
+    </p>
+
+    <h2>1. Floating launcher (zero markup)</h2>
+    <p>
+      The script tag below carries <code>data-business-id</code> and
+      <code>data-api-url</code>. Because no <code>[data-sitechat]</code> element
+      exists on the page, the bundle attaches a floating chat bubble in the
+      bottom-right corner automatically. Look there →
+    </p>
+
+    <h2>2. Inline mount</h2>
+    <p>
+      Any element with the <code>data-sitechat</code> attribute gets a widget
+      mounted inline. Config falls back to the script tag's attributes:
+    </p>
+    <div data-sitechat></div>
+
+    <!--
+      Replace the values below with a real business ID and API URL. To try it:
+        npm run build && npx serve sdk      (then open /examples/embed.html)
+
+      NOTE: http:// is accepted ONLY for localhost during development. In
+      production data-api-url MUST be https:// — TLS sits under the E2EE layer,
+      not instead of it. The embed rejects non-https, non-localhost URLs.
+    -->
+    <script
+      src="../dist/sitechat.js"
+      data-business-id="c6762b52-0287-44fa-911b-a8ab26715e9c"
+      data-api-url="http://localhost:8000"
+      defer
+    ></script>
+
+    <!--
+      3. Programmatic mount (uncomment to use your own container/UI):
+      <div id="support"></div>
+      <script>
+        window.addEventListener("DOMContentLoaded", () => {
+          window.SiteChat.mount(
+            document.getElementById("support"),
+            { businessId: "biz_demo123", apiUrl: "http://localhost:8000" },
+            "inline",
+          );
+        });
+      </script>
+    -->
+  </body>
+</html>

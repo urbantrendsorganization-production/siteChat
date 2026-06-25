@@ -1,0 +1,125 @@
+# SiteChat — production stack for the Hetzner box (/opt).
+#
+# This slots in ALONGSIDE the existing urbantrends-frontend (127.0.0.1:3000)
+# and urbantrends-backend (127.0.0.1:8000) compose projects. To avoid colliding
+# with those, SiteChat publishes only to localhost on distinct ports:
+#   - API / WSS relay : 127.0.0.1:8001
+#   - staff dashboard : 127.0.0.1:3001
+# Postgres and Redis are NOT published to the host — they stay on SiteChat's
+# private compose network. The host-level Caddy fronts 8001/3001 (see Caddyfile).
+#
+# Images are the GHCR artifacts built+pushed by .github/workflows/ci.yml, same
+# pattern as the urbantrends-frontend/backend images already running here.
+#
+# Deploy:
+#   cp .env.prod.example .env   # fill in secrets, then:
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# The server stays a dumb relay: it stores/routes ciphertext only and never
+# en/decrypts message content or unwraps key material.
+
+name: sitechat
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sitechat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sitechat}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sitechat}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No host port: reachable only from SiteChat's own services on the network.
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No host port: channel-layer backplane + rate-limit cache, internal only.
+
+  # One-shot schema migration. Runs to completion before api/worker start, so a
+  # restarting relay never races to apply migrations.
+  migrate:
+    image: ghcr.io/urbantrendsorganization-production/sitechat-api:${SITECHAT_IMAGE_TAG:-main}
+    command: python manage.py migrate --noinput
+    env_file: .env
+    environment:
+      DJANGO_DEBUG: "false"
+      DATABASE_URL: postgres://${POSTGRES_USER:-sitechat}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sitechat}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: ghcr.io/urbantrendsorganization-production/sitechat-api:${SITECHAT_IMAGE_TAG:-main}
+    command: daphne -b 0.0.0.0 -p 8000 config.asgi:application
+    env_file: .env
+    environment:
+      DJANGO_DEBUG: "false"
+      DATABASE_URL: postgres://${POSTGRES_USER:-sitechat}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sitechat}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"
+
+  worker:
+    image: ghcr.io/urbantrendsorganization-production/sitechat-api:${SITECHAT_IMAGE_TAG:-main}
+    command: celery -A config worker -l info
+    env_file: .env
+    environment:
+      DJANGO_DEBUG: "false"
+      DATABASE_URL: postgres://${POSTGRES_USER:-sitechat}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sitechat}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Staff inbox. Served at urbantrends.dev/tools/sitechat/ — the host Caddy
+  # proxies /tools/sitechat/* on the sitechat subdomain to this service, and the
+  # main site rewrites its own /tools/sitechat/* to that public URL. The image
+  # has NEXT_PUBLIC_API_URL=https://sitechat.urbantrends.dev baked in at build
+  # time by CI (override via the NEXT_PUBLIC_API_URL repo variable).
+  dashboard:
+    image: ghcr.io/urbantrendsorganization-production/sitechat-dashboard:${SITECHAT_IMAGE_TAG:-main}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+
+volumes:
+  postgres_data:
+  redis_data:

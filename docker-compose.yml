@@ -1,0 +1,102 @@
+# SiteChat — local dev stack.
+#
+# The `api` service is the ASGI relay (Daphne); `worker` is the Celery worker
+# for off-channel jobs. The server stores/routes ciphertext only — it never
+# en/decrypts message content.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sitechat
+      POSTGRES_PASSWORD: sitechat
+      POSTGRES_DB: sitechat
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sitechat"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "6379:6379"
+
+  api:
+    build: ./api
+    # Single-replica dev assumption: migrate-on-boot is fine here. Before any
+    # horizontal scaling, move migrate to a dedicated one-shot init step so
+    # replicas don't race to apply migrations.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+    environment:
+      DJANGO_DEBUG: "true"
+      DJANGO_SECRET_KEY: dev-secret-change-me
+      DATABASE_URL: postgres://sitechat:sitechat@postgres:5432/sitechat
+      REDIS_URL: redis://redis:6379/0
+    # Dev bind mount: live code reload + migrations generated in-container land
+    # on the host. Drop this for production images (code is baked via COPY).
+    volumes:
+      - ./api:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    ports:
+      - "8000:8000"
+
+  worker:
+    build: ./api
+    # No dependency on `api`: the migrate step is owned by the api service, and
+    # the worker has no tasks yet. Add `api: condition: service_healthy` here if
+    # a future task requires the schema to be migrated before the worker starts.
+    command: celery -A config worker -l info
+    environment:
+      DJANGO_DEBUG: "true"
+      DJANGO_SECRET_KEY: dev-secret-change-me
+      DATABASE_URL: postgres://sitechat:sitechat@postgres:5432/sitechat
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+    volumes:
+      - ./api:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # Staff dashboard (the tool served at urbantrends.dev/tools/sitechat). It is a
+  # standalone Next zone: client-rendered, so it talks to the API/relay directly
+  # from the browser (NEXT_PUBLIC_API_URL), not server-to-server. In production
+  # the main site rewrites /tools/sitechat/* to this service. Here it's exposed
+  # on :3001 — browse http://localhost:3001/tools/sitechat.
+  dashboard:
+    build:
+      context: ./dashboard
+      args:
+        # Baked at build time (Next inlines NEXT_PUBLIC_*).
+        NEXT_PUBLIC_BASE_PATH: ${SITECHAT_BASE_PATH:-/tools/sitechat}
+        NEXT_PUBLIC_API_URL: ${SITECHAT_API_URL:-http://localhost:8000}
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+
+volumes:
+  postgres_data:
