@@ -110,11 +110,10 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  # Staff inbox. Served at urbantrends.dev/tools/sitechat/ — the host Caddy
-  # proxies /tools/sitechat/* on the sitechat subdomain to this service, and the
-  # main site rewrites its own /tools/sitechat/* to that public URL. The image
-  # has NEXT_PUBLIC_API_URL=https://sitechat.urbantrends.dev baked in at build
-  # time by CI (override via the NEXT_PUBLIC_API_URL repo variable).
+  # Staff inbox. Served at the root of sitechat.urbantrends.dev — the host Caddy
+  # proxies everything that isn't /api/* or a WebSocket to this service (see
+  # Caddyfile.example). The image has NEXT_PUBLIC_API_URL=https://sitechat.urbantrends.dev
+  # baked in at build time by CI (override via the NEXT_PUBLIC_API_URL repo variable).
   dashboard:
     image: ghcr.io/urbantrendsorganization-production/sitechat-dashboard:${SITECHAT_IMAGE_TAG:-main}
     restart: unless-stopped

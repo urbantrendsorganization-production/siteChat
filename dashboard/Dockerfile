@@ -1,4 +1,5 @@
-# SiteChat dashboard — the staff inbox served at urbantrends.dev/tools/sitechat.
+# SiteChat dashboard — the staff inbox served at the root of
+# sitechat.urbantrends.dev.
 #
 # basePath and the API origin are baked at build time (NEXT_PUBLIC_* are inlined
 # by Next at build), so they're build args, not runtime env.
@@ -11,8 +12,9 @@ RUN npm ci
 
 COPY . .
 
-# Served under /tools/sitechat by default; point at the public relay origin.
-ARG NEXT_PUBLIC_BASE_PATH=/tools/sitechat
+# Served at the root by default (empty basePath). Override only if mounting the
+# zone under a sub-path. NEXT_PUBLIC_API_URL points at the public relay origin.
+ARG NEXT_PUBLIC_BASE_PATH=
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL

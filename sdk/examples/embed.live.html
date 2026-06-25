@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SiteChat — live relay test</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 640px;
+        margin: 40px auto;
+        padding: 0 16px;
+        color: #18181b;
+      }
+      input {
+        width: 100%;
+        padding: 10px;
+        font-size: 15px;
+        border: 1px solid #d4d4d8;
+        border-radius: 6px;
+        box-sizing: border-box;
+      }
+      button {
+        margin-top: 12px;
+        padding: 10px 16px;
+        font-size: 15px;
+        border: 0;
+        border-radius: 6px;
+        background: #18181b;
+        color: #fff;
+        cursor: pointer;
+      }
+      code {
+        background: #f4f4f5;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SiteChat — live visitor test</h1>
+    <p>
+      This page is the <strong>visitor</strong> side, talking to the live relay
+      at <code>https://sitechat.urbantrends.dev</code>. Paste the
+      <strong>business ID</strong> from signup and start a chat — then watch it
+      land in the dashboard inbox and reply from there.
+    </p>
+
+    <label for="biz">Business ID</label>
+    <input id="biz" placeholder="e.g. c6762b52-0287-44fa-911b-a8ab26715e9c" />
+    <button id="start">Start chat</button>
+
+    <div id="support" style="margin-top: 24px"></div>
+
+    <script src="../dist/sitechat.js" defer></script>
+    <script>
+      document.getElementById("start").addEventListener("click", () => {
+        const businessId = document.getElementById("biz").value.trim();
+        if (!businessId) return alert("Paste a business ID first.");
+        window.SiteChat.mount(
+          document.getElementById("support"),
+          { businessId, apiUrl: "https://sitechat.urbantrends.dev" },
+          "inline",
+        );
+      });
+    </script>
+  </body>
+</html>
