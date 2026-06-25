@@ -169,11 +169,30 @@ jobs:
           port: ${{ secrets.VPS_SSH_PORT || '22' }}
           script_stop: true
           script: |
+            # Fail the whole run on the first error. Without this, an early
+            # failure (e.g. a missing checkout) can still exit 0 because the
+            # last command — `docker image prune` — succeeds regardless.
+            set -euo pipefail
+            # The box must be bootstrapped once before the first deploy: clone
+            # the repo to /opt/sitechat and create .env from .env.prod.example.
+            # Bail loudly if that hasn't happened rather than no-op'ing.
+            if [ ! -d /opt/sitechat/.git ]; then
+              echo "::error::/opt/sitechat is not a git checkout — bootstrap the box first (clone repo + create .env)"
+              exit 1
+            fi
             cd /opt/sitechat
-            # Sync the checkout so docker-compose.prod.yml / Caddyfile changes
-            # land too. Untracked .env is left untouched by reset --hard.
+            if [ ! -f .env ]; then
+              echo "::error::/opt/sitechat/.env is missing — services cannot start without it"
+              exit 1
+            fi
+            # Sync the checkout so docker-compose.prod.yml changes land too.
+            # (The host Caddy config is managed separately from this stack;
+            # update it from Caddyfile.example when the proxy routes change.)
+            # Untracked .env is left untouched by reset --hard.
             git fetch --depth 1 origin main
             git reset --hard origin/main
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            # Surface the resulting state in the deploy log for quick sanity.
+            docker compose -f docker-compose.prod.yml ps
             docker image prune -f

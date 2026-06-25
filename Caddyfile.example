@@ -6,30 +6,47 @@
 # stack publishes to localhost only (api 127.0.0.1:8001, dashboard
 # 127.0.0.1:3001), and the host Caddy terminates TLS and proxies to those.
 #
-# Add this block to the host Caddy config (e.g. import it from the main
-# Caddyfile, or drop it in /etc/caddy/conf.d/ if the main file has an `import`).
+# This file is a TEMPLATE, not loaded by anything directly. Copy this block
+# into the host Caddy config to publish the stack:
+#
+#   sudo cp Caddyfile.example /etc/caddy/conf.d/sitechat.caddy   # if the main
+#   #   Caddyfile has `import conf.d/*.caddy`; otherwise paste the block in
+#   sudo caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
 # Caddy auto-provisions the Let's Encrypt cert for the subdomain. This sits
 # UNDER the application-level E2EE — the relay still only ever sees ciphertext.
 
 sitechat.urbantrends.dev {
 	encode zstd gzip
 
-	# WebSocket relay. Matched before the generic proxies so the upgrade
-	# headers are preserved.
+	# Each route is its own `handle` block: handles are mutually exclusive and
+	# evaluated top-to-bottom, so routing is unambiguous (mixing bare
+	# `reverse_proxy <matcher>` directives with a `handle` fallback leaves their
+	# relative order up to Caddy's directive table — avoid that).
+
+	# WebSocket relay. First, so an Upgrade request on any path (e.g. /api/ws or
+	# a /ws/* route) reaches the relay with its upgrade headers intact.
 	@websockets {
 		header Connection *Upgrade*
 		header Upgrade websocket
 	}
-	reverse_proxy @websockets 127.0.0.1:8001
+	handle @websockets {
+		reverse_proxy 127.0.0.1:8001
+	}
 
 	# REST API + ASGI HTTP (signup, auth, public keys, conversations, health).
-	reverse_proxy /api/* 127.0.0.1:8001
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8001
+	}
 
 	# Staff dashboard (Next zone built with basePath=/tools/sitechat). The main
 	# urbantrends.dev site rewrites its own /tools/sitechat/* to this public URL,
 	# so the inbox loads at urbantrends.dev/tools/sitechat/ while assets and API
 	# calls resolve correctly here.
-	reverse_proxy /tools/sitechat/* 127.0.0.1:3001
+	handle /tools/sitechat/* {
+		reverse_proxy 127.0.0.1:3001
+	}
 
 	# Anything else on this origin gets a 404 rather than leaking server details.
 	handle {
