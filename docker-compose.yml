@@ -82,17 +82,17 @@ services:
       postgres:
         condition: service_healthy
 
-  # Staff dashboard (the tool served at urbantrends.dev/tools/sitechat). It is a
-  # standalone Next zone: client-rendered, so it talks to the API/relay directly
-  # from the browser (NEXT_PUBLIC_API_URL), not server-to-server. In production
-  # the main site rewrites /tools/sitechat/* to this service. Here it's exposed
-  # on :3001 — browse http://localhost:3001/tools/sitechat.
+  # Staff dashboard (the tool served at the root of sitechat.urbantrends.dev).
+  # It is a standalone Next zone: client-rendered, so it talks to the API/relay
+  # directly from the browser (NEXT_PUBLIC_API_URL), not server-to-server. Here
+  # it's exposed on :3001 — browse http://localhost:3001/.
   dashboard:
     build:
       context: ./dashboard
       args:
-        # Baked at build time (Next inlines NEXT_PUBLIC_*).
-        NEXT_PUBLIC_BASE_PATH: ${SITECHAT_BASE_PATH:-/tools/sitechat}
+        # Baked at build time (Next inlines NEXT_PUBLIC_*). Empty basePath =
+        # served at the root; override SITECHAT_BASE_PATH only for a sub-path.
+        NEXT_PUBLIC_BASE_PATH: ${SITECHAT_BASE_PATH:-}
         NEXT_PUBLIC_API_URL: ${SITECHAT_API_URL:-http://localhost:8000}
     restart: unless-stopped
     ports:

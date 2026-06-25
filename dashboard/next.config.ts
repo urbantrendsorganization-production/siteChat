@@ -3,11 +3,9 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // The dashboard is served under urbantrends.dev/tools/sitechat/ in prod, as a
-  // separate Next zone the main site rewrites to. basePath (set at build time
-  // via NEXT_PUBLIC_BASE_PATH=/tools/sitechat) prefixes both routes and _next
-  // assets, so the site's `/tools/sitechat/:path*` rewrite forwards everything.
-  // Local dev leaves it unset and serves at the root.
+  // Served at the root of sitechat.urbantrends.dev, so basePath is empty by
+  // default. Set it (build time, via NEXT_PUBLIC_BASE_PATH) only to mount the
+  // zone under a sub-path — it prefixes both routes and _next assets.
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
   // Self-contained server bundle for the Docker image (no node_modules needed
   // at runtime).

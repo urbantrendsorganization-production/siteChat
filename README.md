@@ -31,27 +31,26 @@ curl http://localhost:8000/api/health/
 ```
 
 The `dashboard` compose service builds the staff inbox and serves it on
-**http://localhost:3001/tools/sitechat**.
+**http://localhost:3001/**.
 
-## Serving the dashboard at urbantrends.dev/tools/sitechat
+## Serving the dashboard at sitechat.urbantrends.dev
 
-The dashboard is a **standalone Next zone** built with
-`basePath=/tools/sitechat`, so it owns that whole path (pages and `_next`
-assets). The main site forwards to it — no code lives in the website for the
-tool itself.
+The dashboard is a **standalone Next zone** served at the **root** of its own
+subdomain (empty `basePath`). The host Caddy fronts the subdomain and proxies
+everything that isn't `/api/*` or a WebSocket to the dashboard; the API and WSS
+relay live under `/api/*` and the upgrade header. See `Caddyfile.example`.
 
-1. **Deploy the dashboard** (its own Vercel project or the `dashboard` compose
-   service), built with:
-   - `NEXT_PUBLIC_BASE_PATH=/tools/sitechat`
-   - `NEXT_PUBLIC_API_URL=https://<relay-origin>` (REST + WebSocket target)
-2. **Point the site at it.** In the website frontend (`ut-frontend`) set
-   `SITECHAT_DASHBOARD_URL` to the dashboard's URL. Its `next.config.ts` then
-   rewrites `/tools/sitechat/*` to the zone (already wired). Works the same on
-   Vercel and self-host — the dashboard's API/WS calls go straight to the relay,
-   not through the site.
+1. **Deploy the dashboard** (the `dashboard` compose service, image built by
+   CI), built with:
+   - `NEXT_PUBLIC_BASE_PATH=` (empty — root serving)
+   - `NEXT_PUBLIC_API_URL=https://sitechat.urbantrends.dev` (REST + WebSocket
+     target; baked at build time by CI)
+2. **Front it with Caddy.** Import the `sitechat.urbantrends.dev` block from
+   `Caddyfile.example` into the host Caddy (`/etc/caddy/conf.d/sitechat.caddy`).
+   The dashboard's API/WS calls go straight to the relay on the same origin.
 3. **Relay config for production** (`api/`, `DJANGO_DEBUG=false`): set
-   `CORS_ALLOWED_ORIGINS=https://urbantrends.dev` and add the dashboard origin
-   to `DJANGO_ALLOWED_HOSTS` so the WebSocket origin check passes.
+   `DJANGO_ALLOWED_HOSTS=sitechat.urbantrends.dev` so the host and WebSocket
+   origin checks pass.
 
 ## Crypto
 

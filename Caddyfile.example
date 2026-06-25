@@ -40,17 +40,11 @@ sitechat.urbantrends.dev {
 		reverse_proxy 127.0.0.1:8001
 	}
 
-	# Staff dashboard (Next zone built with basePath=/tools/sitechat). The main
-	# urbantrends.dev site rewrites its own /tools/sitechat/* to this public URL,
-	# so the inbox loads at urbantrends.dev/tools/sitechat/ while assets and API
-	# calls resolve correctly here.
-	handle /tools/sitechat/* {
-		reverse_proxy 127.0.0.1:3001
-	}
-
-	# Anything else on this origin gets a 404 rather than leaking server details.
+	# Staff dashboard (Next zone, served at the root with no basePath). It owns
+	# everything that isn't the API or a WebSocket — pages and `_next` assets —
+	# so the inbox loads directly at https://sitechat.urbantrends.dev/.
 	handle {
-		respond "Not found" 404
+		reverse_proxy 127.0.0.1:3001
 	}
 }
 
@@ -64,7 +58,7 @@ sitechat.urbantrends.dev {
 # 		header Connection *Upgrade*
 # 		header Upgrade websocket
 # 	}
-# 	reverse_proxy @websockets api:8000
-# 	reverse_proxy /api/* api:8000
-# 	reverse_proxy /tools/sitechat/* dashboard:3000
+# 	handle @websockets { reverse_proxy api:8000 }
+# 	handle /api/* { reverse_proxy api:8000 }
+# 	handle { reverse_proxy dashboard:3000 }
 # }
