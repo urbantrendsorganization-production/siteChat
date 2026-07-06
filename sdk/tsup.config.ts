@@ -10,6 +10,11 @@ import { defineConfig } from "tsup";
 const require = createRequire(import.meta.url);
 const libsodiumCjs = require.resolve("libsodium-wrappers");
 
+// Single source of truth for the SDK version: package.json. Injected into both
+// builds so SITECHAT_SDK_VERSION never drifts from what npm publishes.
+const { version } = require("./package.json") as { version: string };
+const versionDefine = { __SDK_VERSION__: JSON.stringify(version) };
+
 export default defineConfig([
   // Library build: React stays external, consumed by bundler-based sites.
   {
@@ -20,6 +25,7 @@ export default defineConfig([
     clean: true,
     treeshake: true,
     external: ["react", "react-dom"],
+    define: versionDefine,
   },
   // Standalone embed: a single self-contained IIFE that bundles its own React
   // + ReactDOM so a site can drop one <script> tag with no build step. Exposed
@@ -39,7 +45,7 @@ export default defineConfig([
     outExtension: () => ({ js: ".js" }),
     // React bundled in (not external) — that's the whole point of this build.
     noExternal: ["react", "react-dom", "libsodium-wrappers"],
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: { "process.env.NODE_ENV": '"production"', ...versionDefine },
     esbuildOptions(options) {
       options.alias = {
         ...options.alias,
