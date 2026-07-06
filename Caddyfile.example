@@ -58,7 +58,13 @@ sitechat.urbantrends.dev {
 # 		header Connection *Upgrade*
 # 		header Upgrade websocket
 # 	}
-# 	handle @websockets { reverse_proxy api:8000 }
-# 	handle /api/* { reverse_proxy api:8000 }
-# 	handle { reverse_proxy dashboard:3000 }
+# 	handle @websockets {
+# 		reverse_proxy api:8000
+# 	}
+# 	handle /api/* {
+# 		reverse_proxy api:8000
+# 	}
+# 	handle {
+# 		reverse_proxy dashboard:3000
+# 	}
 # }

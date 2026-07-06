@@ -49,8 +49,10 @@ relay live under `/api/*` and the upgrade header. See `Caddyfile.example`.
    `Caddyfile.example` into the host Caddy (`/etc/caddy/conf.d/sitechat.caddy`).
    The dashboard's API/WS calls go straight to the relay on the same origin.
 3. **Relay config for production** (`api/`, `DJANGO_DEBUG=false`): set
-   `DJANGO_ALLOWED_HOSTS=sitechat.urbantrends.dev` so the host and WebSocket
-   origin checks pass.
+   `DJANGO_ALLOWED_HOSTS=sitechat.urbantrends.dev` so the host check passes, and
+   `CORS_ALLOWED_ORIGINS`/`WS_STAFF_ALLOWED_ORIGINS=https://sitechat.urbantrends.dev`
+   so the staff dashboard's REST and WebSocket origin checks pass. `.env.prod.example`
+   ships these already.
 
 ## Crypto
 

@@ -176,13 +176,15 @@ jobs:
             # The box must be bootstrapped once before the first deploy: clone
             # the repo to /opt/sitechat and create .env from .env.prod.example.
             # Bail loudly if that hasn't happened rather than no-op'ing.
+            # (echo prefixes are plain text: ::error:: workflow commands are only
+            # parsed from the runner's own stdout, not from this SSH session.)
             if [ ! -d /opt/sitechat/.git ]; then
-              echo "::error::/opt/sitechat is not a git checkout — bootstrap the box first (clone repo + create .env)"
+              echo "ERROR: /opt/sitechat is not a git checkout — bootstrap the box first (clone repo + create .env)"
               exit 1
             fi
             cd /opt/sitechat
             if [ ! -f .env ]; then
-              echo "::error::/opt/sitechat/.env is missing — services cannot start without it"
+              echo "ERROR: /opt/sitechat/.env is missing — services cannot start without it"
               exit 1
             fi
             # Sync the checkout so docker-compose.prod.yml changes land too.
@@ -193,6 +195,21 @@ jobs:
             git reset --hard origin/main
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            # `up -d` returns once containers start, not once they're healthy, so
+            # a crash-looping relay would otherwise exit 0. Poll the api's
+            # healthcheck and fail the deploy (bounded) if it never goes healthy.
+            api_cid=$(docker compose -f docker-compose.prod.yml ps -q api)
+            for i in $(seq 1 30); do
+              health=$(docker inspect --format '{{.State.Health.Status}}' "$api_cid" 2>/dev/null || echo unknown)
+              if [ "$health" = "healthy" ]; then break; fi
+              if [ "$i" = "30" ]; then
+                echo "ERROR: api did not become healthy within ~150s (last status: $health)"
+                docker compose -f docker-compose.prod.yml ps
+                docker compose -f docker-compose.prod.yml logs --tail 50 api
+                exit 1
+              fi
+              sleep 5
+            done
             # Surface the resulting state in the deploy log for quick sanity.
             docker compose -f docker-compose.prod.yml ps
             docker image prune -f

@@ -1,6 +1,13 @@
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
+
+// Same source of truth as the tsup build: package.json. Keeps the version the
+// tests see aligned with what ships.
+const { version } = createRequire(import.meta.url)("./package.json") as {
+  version: string;
+};
 
 // libsodium-wrappers' ESM build imports a sibling `libsodium.mjs` that lives in
 // the separate `libsodium` package; bundlers resolve this but Vitest's native
@@ -15,6 +22,10 @@ const libsodiumCjs = fileURLToPath(
 );
 
 export default defineConfig({
+  // Mirror tsup's build-time define so `SITECHAT_SDK_VERSION` resolves under test.
+  define: {
+    __SDK_VERSION__: JSON.stringify(version),
+  },
   resolve: {
     alias: {
       "libsodium-wrappers": libsodiumCjs,

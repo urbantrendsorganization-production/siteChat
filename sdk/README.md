@@ -2,7 +2,14 @@
 
 Embeddable, end-to-end encrypted chat widget for websites and apps.
 
-**Status: scaffold only.** No crypto or messaging features implemented yet.
+## Install
+
+```bash
+npm install @urbantrends/sitechat
+```
+
+Or use it with no build step via a CDN (see Option A below). The package ships
+ESM, CommonJS, and TypeScript types, plus a standalone browser bundle.
 
 ## Crypto contract
 
@@ -30,12 +37,16 @@ launcher:
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/npm/@urbantrends/sitechat/dist/sitechat.js"
+  src="https://cdn.jsdelivr.net/npm/@urbantrends/sitechat@0.1.0/dist/sitechat.js"
   data-business-id="biz_abc123"
   data-api-url="https://sitechat.urbantrends.dev"
   defer
 ></script>
 ```
+
+Pin the `@<version>` in production so a future release can't change the widget
+under you. Drop it (`.../npm/@urbantrends/sitechat/dist/sitechat.js`) to always
+track latest.
 
 Mount inline instead of floating by adding a target element — any
 `[data-sitechat]` node gets a widget, config falling back to the script tag:

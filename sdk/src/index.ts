@@ -5,7 +5,10 @@
  * per the binding Crypto Spec in /CLAUDE.md. No Web Crypto, no other
  * primitives, no hand-rolled crypto. The server only ever sees ciphertext.
  */
-export const SITECHAT_SDK_VERSION = "0.1.0";
+// Replaced at build time (tsup `define`) with the version from package.json,
+// so package.json is the single source of truth. Vitest defines it too.
+declare const __SDK_VERSION__: string;
+export const SITECHAT_SDK_VERSION = __SDK_VERSION__;
 
 export type SiteChatConfig = {
   /** Public business identifier the widget encrypts conversations to. */
