@@ -7,6 +7,77 @@ The server is a dumb, untrusted relay: it stores and routes **ciphertext only**
 and never sees plaintext or unwrapped keys. See [`CLAUDE.md`](./CLAUDE.md) for
 the full product brief, the binding **Crypto Spec**, and the **MVP build scope**.
 
+## Add SiteChat to your website
+
+Install the widget SDK from npm:
+
+```bash
+npm install @urbantrends/sitechat
+```
+
+All you need is your public **business ID** and the API/relay URL
+(`https://sitechat.urbantrends.dev`). The admin code never touches the embedding
+site — it lives only in the staff dashboard. Messages are sealed to the team key
+in the visitor's browser before they leave the page.
+
+### Drop-in `<script>` (no bundler, no React)
+
+Add one tag and it auto-mounts a floating chat launcher — put the config on the
+tag itself:
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@urbantrends/sitechat@0.1.1/dist/sitechat.js"
+  data-business-id="biz_abc123"
+  data-api-url="https://sitechat.urbantrends.dev"
+  defer
+></script>
+```
+
+Pin the `@<version>` in production so a future release can't change the widget
+under you; drop it to always track latest. To mount **inline** instead of
+floating, add a target element anywhere on the page:
+
+```html
+<div data-sitechat></div>
+```
+
+Or mount programmatically against your own container via the `window.SiteChat`
+global:
+
+```html
+<div id="support"></div>
+<script>
+  SiteChat.mount(
+    document.getElementById("support"),
+    { businessId: "biz_abc123", apiUrl: "https://sitechat.urbantrends.dev" },
+    "inline", // or "floating"
+  );
+</script>
+```
+
+### React app (bundler)
+
+```tsx
+import { ChatWidget } from "@urbantrends/sitechat";
+
+<ChatWidget businessId="biz_abc123" apiUrl="https://sitechat.urbantrends.dev" />;
+```
+
+### Headless (bring your own UI, any framework)
+
+```ts
+import { SiteChatClient } from "@urbantrends/sitechat";
+
+const client = new SiteChatClient({ businessId, apiUrl });
+client.on({ message: (m) => render(m.sender, m.text) });
+await client.init();
+await client.connect();
+client.send("Hello"); // sealed to the team key before it leaves the browser
+```
+
+Full SDK reference and a runnable demo live in [`sdk/README.md`](./sdk/README.md).
+
 ## Monorepo layout
 
 | Path         | What                                                                 |
