@@ -1,6 +1,6 @@
 {
   "name": "@urbantrends/sitechat",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Embeddable, end-to-end encrypted chat widget for websites and apps.",
   "license": "Apache-2.0",
   "author": "UrbanTrends (https://urbantrends.dev)",
